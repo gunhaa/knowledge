@@ -310,7 +310,7 @@ img.avatar-sm {
 }
 
 /*
- * 문서 종류 라벨(history, overview … digest, labs): 파일명과 같은 영어 이름이라
+ * 문서 종류 라벨(history, overview … distilled, labs): 파일명과 같은 영어 이름이라
  * 고정폭 글꼴로 "태그"처럼 보이게 해 한글 제목·설명과 구별한다
  */
 .kind {
@@ -368,8 +368,10 @@ table.sets a.kind {
 table.sets a.kind:hover {
     border-bottom-color: currentColor;
 }
-table.sets .kind.off {
+/* 아직 없는 링크(distilled 준비 중): 클릭되지 않는 흐린 라벨 */
+.kind.off {
     color: #aaa;
+    cursor: default;
 }
 /* 좁은 화면: 칸을 아래로 쌓고, 5문서는 줄바꿈을 허용한다 (위 규칙을 덮도록 표 규칙 뒤에 둔다) */
 @media (max-width: 760px) {
@@ -385,10 +387,6 @@ h2 small {
     font-size: var(--text-small);
     margin-left: 0.6em;
 }
-/* 아직 위치가 정해지지 않은 요약본 링크는 흐리게 */
-a.digest.pending {
-    color: #888;
-}
-a.digest {
+a.distilled {
     white-space: nowrap;
 }
