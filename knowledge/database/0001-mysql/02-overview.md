@@ -17,39 +17,60 @@ MySQL은 **칸이 딱 정해진 큰 장부(표)** 를 관리하는 사서다. �
 
 - 1995년 공개된 **오픈소스 관계형 DB(RDBMS)**. 현재 Oracle 소유. Community Edition은 **GPLv2**, 상용 Enterprise Edition 별도. 역사는 [history.md](./01-history.md) 참고.
 - AWS RDS/Aurora MySQL, Google Cloud SQL, Azure Database for MySQL 등 매니지드 서비스로 가장 널리 쓰이는 OLTP DB 중 하나.
-- **지금 쓸 버전**: 신규는 **8.4 LTS 또는 9.7 LTS**. 8.0은 2026년 4월 EOL이므로 업그레이드 대상. LTS·Innovation 트랙 선택은 [트레이드오프 — 주요 선택지](./03-tradeoffs.md#3-주요-선택지).
+- **지금 쓸 버전**: 신규는 **8.4 LTS 또는 9.7 LTS**. 8.0은 2026년 4월 EOL이므로 업그레이드 대상. LTS·Innovation 트랙 선택은 [트레이드오프 — 릴리스 트랙](./03-tradeoffs.md#34-릴리스-트랙--lts가-기본).
   - 8.4부터 `mysql_native_password`가 기본 비활성 → 구형 드라이버 접속 실패 주의.
   - 복제 용어가 master/slave → **source/replica**로 바뀜(`SHOW REPLICA STATUS`).
+- **문자셋은 `utf8mb4`**(8.0부터 기본). 옛 `utf8`(= `utf8mb3`)은 3바이트까지라 이모지·일부 한자를 저장하지 못한다.
 
 ### 2. MySQL이 해결하는 문제
 
 | 문제 | MySQL의 해법 |
 |---|---|
-| 데이터를 파일로 관리하면 중복·불일치 | **정규화된 테이블 + 외래 키 + 제약 조건** |
-| 여러 사용자가 동시에 수정 | **트랜잭션(ACID)**, MVCC, 행 단위 락 |
-| 대량 데이터에서 빠른 검색 | **B+Tree 인덱스** |
+| 짧은 읽기·쓰기가 대량으로 몰리는 웹 OLTP | PK 클러스터드 인덱스로 PK 조회가 한 번에 끝나고, 연결당 스레드로 연결이 가볍다 |
+| 여러 사용자가 동시에 수정 | InnoDB의 **트랜잭션(ACID)**, MVCC, 행 단위 락 |
 | 서버가 죽어도 커밋한 데이터 보존 | redo log(WAL)·doublewrite buffer로 크래시 복구 |
-| 읽기 부하 분산, 장애 대비 | binlog 기반 복제 → [장애 대응과 고가용성](./05-failure-modes.md) |
+| 읽기 분산, 장애 대비, 다른 시스템으로 변경 전달 | **binlog** 하나로 복제·시점 복구·CDC → [장애 대응과 고가용성](./05-failure-modes.md) |
 
-### 3. 아키텍처 핵심
+### 3. 아키텍처: 서버 계층과 InnoDB
 
+MySQL은 **SQL을 해석·실행하는 서버 계층**과 **데이터를 저장하는 스토리지 엔진**이 나뉜 구조다. 엔진은 플러그인이라 바꿔 끼울 수 있지만, 사실상 표준은 **InnoDB**(5.5부터 기본)다.
+
+```mermaid
+flowchart TB
+    c["클라이언트"] --> conn
+    subgraph server["서버 계층 — 무엇을 어떻게 실행할까"]
+        conn["연결·인증·권한<br/>(연결당 스레드)"] --> parser["파서"] --> opt["옵티마이저<br/>(실행 계획)"] --> exec["실행기"]
+        mdl["메타데이터 락<br/>(DDL ↔ DML)"]
+        binlog[("binlog<br/>복제 · 시점 복구 · CDC")]
+    end
+    exec -- "핸들러 API<br/>(행 단위로 요청)" --> bp
+    subgraph innodb["InnoDB — 데이터를 어떻게 안전하게 저장할까"]
+        bp["버퍼 풀<br/>(16KB 페이지 캐시)"] --> idx["클러스터드·보조 인덱스<br/>(B+Tree)"]
+        trx["트랜잭션 · MVCC<br/>행·gap 락"]
+        redo[("redo log · undo log<br/>doublewrite")]
+    end
+    exec -. "커밋" .-> binlog
+    trx -. "커밋" .-> redo
+    binlog -. "2PC로 순서 맞춤" .- redo
+    idx --> disk[("디스크<br/>테이블스페이스 파일")]
 ```
-[클라이언트] ─▶ 연결 관리(연결당 스레드) ─▶ 파서 ─▶ 옵티마이저 ─▶ 스토리지 엔진 API
-                                                              ├─ InnoDB (기본, 트랜잭션)
-                                                              └─ MyISAM, Memory 등
-```
 
-- **플러그인형 스토리지 엔진**: SQL 처리 계층과 저장 계층이 분리. 사실상 표준은 **InnoDB**(5.5부터 기본).
-- **InnoDB 핵심 구성**:
+| | 서버 계층 (고수준) | InnoDB (저수준) |
+|---|---|---|
+| 맡는 질문 | 무엇을, 어떤 순서로 실행할까 | 데이터를 어떻게 빠르고 안전하게 저장할까 |
+| 연결 | 연결·인증·권한, **연결당 스레드** | — |
+| SQL 처리 | 파싱, **옵티마이저**(실행 계획), 실행. 조인·정렬·그룹은 여기서 | 옵티마이저가 쓰는 **통계**(행 수, 인덱스 분포)를 샘플링해 넘김 |
+| 저장 구조 | — | **클러스터드 인덱스**: 테이블 = PK 순서의 B+Tree, 보조 인덱스는 PK 값을 가리킴 → PK는 짧고 순차적인 값(AUTO_INCREMENT, UUIDv7)이 유리. 8.0부터 테이블 정의(데이터 딕셔너리)도 InnoDB 테이블에 둔다 |
+| 메모리 | — | **버퍼 풀**: 16KB 페이지 캐시. 전용 서버면 메모리의 50~75% |
+| 동시성 | **메타데이터 락**: 테이블 구조를 바꾸는 DDL과 그 테이블을 쓰는 쿼리 사이 | 트랜잭션, **MVCC**(undo로 옛 버전 제공), **행·gap 락** → [MVCC 동작 원리](../../../inquiry/database/0017-mysql-innodb-mvcc-mechanism.md) |
+| 로그 | **binlog**: 커밋된 변경의 논리 로그 → 복제, 시점 복구, CDC(Debezium) | **redo log**: 변경을 먼저 순차 기록(WAL) → 크래시 후 재적용. **undo log**: 롤백과 옛 버전. **doublewrite**: 쓰다 끊긴 페이지 방지 |
+| 장애 | 복제·장애 조치는 binlog 위에서 → 엔진과 무관하게 동작 | 크래시 복구는 redo·undo로 InnoDB가 |
 
-| 구성 요소 | 역할 |
-|---|---|
-| **클러스터드 인덱스** | 테이블 데이터 자체가 PK 순서의 B+Tree. 보조 인덱스는 PK 값을 가리킨다 → PK는 짧고 순차적인 값(AUTO_INCREMENT, UUIDv7)이 유리 |
-| **Buffer Pool** | 16KB 페이지 캐시. `innodb_buffer_pool_size`를 전용 서버 메모리의 50~75%로 |
-| **redo log** | 변경을 먼저 순차 기록(WAL) → 크래시 후 재적용 |
-| **undo log** | 롤백 + MVCC 옛 버전 제공 → [동작 원리](../../../inquiry/database/0017-mysql-innodb-mvcc-mechanism.md) |
-| **doublewrite buffer** | 페이지 쓰기 도중 전원 차단으로 생기는 "찢어진 페이지" 방지 |
-| **binlog** (서버 계층) | 커밋된 변경의 논리 로그 → 복제, 시점 복구(PITR), CDC(Debezium) |
+**두 계층이 만나는 곳**
+
+- **핸들러 API**: 실행기가 엔진에 "다음 행"을 하나씩 요청한다. 대신 인덱스 컬럼만으로 판단할 수 있는 WHERE 조건은 엔진에 내려보내 행 전체를 읽기 전에 걸러 낸다(Index Condition Pushdown, EXPLAIN의 `Using index condition`). InnoDB에서는 보조 인덱스에만 해당한다.
+- **커밋**: 로그가 binlog(서버)와 redo log(InnoDB) 둘이라, 한쪽에만 남는 일이 없도록 서버가 조정자가 되어 **2PC**로 맞춘다(InnoDB에 prepare → binlog 기록 → InnoDB commit). 크래시 뒤에는 binlog에 기록된 트랜잭션만 커밋을 마무리한다. 이 구조의 대가는 [트레이드오프 1절](./03-tradeoffs.md#1-핵심-설계-선택-얻은-것과-포기한-것).
+- **락이 두 종류**: `ALTER TABLE`이 뒤따르는 쿼리를 막는 건 서버의 메타데이터 락([흔한 함정 5절](./04-pitfalls.md#5-스키마-변경-ddl)), 행끼리 기다리는 건 InnoDB의 행 락이다([MySQL 락 세트](../0004-mysql-lock/02-overview.md)).
 
 ### 4. 트랜잭션과 격리 수준
 
@@ -64,85 +85,22 @@ MySQL은 **칸이 딱 정해진 큰 장부(표)** 를 관리하는 사서다. �
 - 스냅샷이 어떻게 만들어지고 어떤 버전이 보이는지(숨은 컬럼, undo 버전 체인, Read View, purge): [InnoDB MVCC는 어떻게 동작하나](../../../inquiry/database/0017-mysql-innodb-mvcc-mechanism.md)
 - 락 세부 동작: [gap/next-key lock 정리](../../../inquiry/database/0003-mysql-gap-lock-next-key-lock-mechanism-and-terms.md), [RR에서 next-key lock이 걸리는 경우](../../../inquiry/database/0016-mysql-rr-next-key-lock-cases.md), [PostgreSQL과 락 처리 차이](../../../inquiry/database/0005-mysql-postgresql-lock-handling-differences.md)
 
-### 5. 바로 써 보기
-
-```bash
-docker run -d --name mysql -p 3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=secret -e MYSQL_DATABASE=shop \
-  mysql:8.4
-
-docker exec -it mysql mysql -uroot -psecret shop
-```
-
-```sql
--- 테이블
-CREATE TABLE users (
-  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  email      VARCHAR(255) NOT NULL,
-  name       VARCHAR(100) NOT NULL,
-  created_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  UNIQUE KEY uk_users_email (email)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
-CREATE TABLE orders (
-  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id    BIGINT UNSIGNED NOT NULL,
-  status     VARCHAR(20)     NOT NULL,
-  amount     DECIMAL(12,2)   NOT NULL,
-  created_at DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  KEY idx_orders_user_created (user_id, created_at),   -- 복합 인덱스
-  CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(id)
-) ENGINE=InnoDB;
-
--- 조회 + 실행 계획
-EXPLAIN ANALYZE
-SELECT o.id, o.amount
-FROM orders o
-WHERE o.user_id = 42 AND o.created_at >= '2026-11-01'
-ORDER BY o.created_at DESC
-LIMIT 20;
-
--- 트랜잭션
-START TRANSACTION;
-SELECT amount FROM accounts WHERE id = 1 FOR UPDATE;   -- 행 잠금
-UPDATE accounts SET amount = amount - 100 WHERE id = 1;
-UPDATE accounts SET amount = amount + 100 WHERE id = 2;
-COMMIT;
-
--- 있으면 갱신, 없으면 삽입 (upsert)
-INSERT INTO users (email, name) VALUES ('a@x.com', 'kim') AS new
-ON DUPLICATE KEY UPDATE name = new.name;
-```
-
-**문자셋**: 반드시 `utf8mb4`. MySQL의 옛 `utf8`(= `utf8mb3`)은 3바이트까지라 이모지·일부 한자가 깨진다.
-
-### 6. 8.0 이후 자주 쓰는 SQL 기능
-
-```sql
--- CTE + 윈도 함수: 사용자별 최근 주문 1건
-WITH ranked AS (
-  SELECT o.*, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC) AS rn
-  FROM orders o
-)
-SELECT * FROM ranked WHERE rn = 1;
-
--- JSON 컬럼 + 생성 컬럼 인덱스
-ALTER TABLE users ADD COLUMN profile JSON,
-  ADD COLUMN city VARCHAR(50) AS (profile->>'$.address.city') STORED,
-  ADD INDEX idx_users_city (city);
-
--- 대기 없이 잠긴 행 건너뛰기 (작업 큐 패턴)
-SELECT id FROM jobs WHERE status = 'READY'
-ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED;
-```
-
-### 7. 인덱스 기본 원칙
+### 5. 인덱스와 실행 계획
 
 - 복합 인덱스는 **왼쪽부터** 사용된다(leftmost prefix). `(user_id, created_at)`은 `user_id` 조건 없이 `created_at`만으로는 거의 못 쓴다.
 - 순서: **등호 조건 컬럼 → 범위/정렬 컬럼**.
 - 조회 컬럼이 모두 인덱스에 있으면 테이블 접근 없이 끝난다(**커버링 인덱스**, EXPLAIN의 `Using index`).
 - 인덱스 컬럼에 함수·형변환을 걸면 못 탄다: `WHERE DATE(created_at) = ...` ✗ → `created_at >= ... AND created_at < ...` ✓. (8.0.13+ 함수형 인덱스로 우회 가능)
 - 인덱스는 쓰기 비용과 메모리를 늘린다. 안 쓰는 인덱스는 `sys.schema_unused_indexes`로 찾아 정리.
+
+```sql
+-- 복합 인덱스 (user_id, created_at)가 조건과 정렬을 모두 받는지 실제 실행으로 확인
+EXPLAIN ANALYZE
+SELECT id, amount FROM orders
+WHERE user_id = 42 AND created_at >= '2026-11-01'
+ORDER BY created_at DESC
+LIMIT 20;
+```
 
 **EXPLAIN 읽는 법 (핵심 컬럼)**
 
@@ -153,37 +111,7 @@ ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED;
 | `rows` | 예상 검사 행 수 |
 | `Extra` | `Using index`(커버링) 좋음 / `Using filesort`, `Using temporary` 주의 |
 
-### 8. 사용자와 권한
-
-```sql
-CREATE USER 'app'@'10.0.%' IDENTIFIED BY '...';
-GRANT SELECT, INSERT, UPDATE, DELETE ON shop.* TO 'app'@'10.0.%';
-
-CREATE ROLE 'readonly';
-GRANT SELECT ON shop.* TO 'readonly';
-GRANT 'readonly' TO 'analyst'@'%';
-SET DEFAULT ROLE 'readonly' TO 'analyst'@'%';
-```
-
-- 애플리케이션 계정에는 DDL·`SUPER` 권한을 주지 않는다. 마이그레이션 계정을 따로 둔다.
-
-### 9. 애플리케이션 연결 (Spring Boot)
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/shop?serverTimezone=UTC&characterEncoding=UTF-8
-    username: app
-    password: ${DB_PASSWORD}
-    hikari:
-      maximum-pool-size: 10
-      connection-timeout: 3000      # ms, 풀에서 연결 대기 한도
-      max-lifetime: 1700000         # DB wait_timeout보다 짧게
-  jpa:
-    open-in-view: false
-```
-
-### 10. 언제 다른 걸 고려하나
+### 6. 언제 다른 걸 고려하나
 
 대용량 집계, PostGIS·벡터 같은 확장, 단일 primary를 넘는 쓰기 확장이 핵심이면 MySQL이 맞지 않을 수 있다. 상황별 대안과 선택 기준은 [트레이드오프 — 대안 비교](./03-tradeoffs.md#2-대안-비교), [쓰지 말아야 할 때](./03-tradeoffs.md#4-쓰지-말아야-할-때)에서 다룬다.
 
@@ -199,6 +127,9 @@ spring:
 ## 참고 자료
 
 - [MySQL 8.4 Reference Manual — The InnoDB Storage Engine](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)
+- [MySQL 8.4 Reference Manual — Index Condition Pushdown Optimization](https://dev.mysql.com/doc/refman/8.4/en/index-condition-pushdown-optimization.html)
+- [MySQL 8.4 Reference Manual — Restrictions on XA Transactions (internal XA: 서버가 조정자, 엔진이 참여자)](https://dev.mysql.com/doc/refman/8.4/en/xa-restrictions.html)
+- [MySQL 8.4 Reference Manual — MySQL Data Dictionary](https://dev.mysql.com/doc/refman/8.4/en/data-dictionary.html)
 - [MySQL 8.4 Reference Manual — Transaction Isolation Levels](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)
 - [MySQL 8.4 Reference Manual — Optimization and Indexes](https://dev.mysql.com/doc/refman/8.4/en/optimization-indexes.html)
 - [MySQL 8.4 Reference Manual — EXPLAIN Output Format](https://dev.mysql.com/doc/refman/8.4/en/explain-output.html)

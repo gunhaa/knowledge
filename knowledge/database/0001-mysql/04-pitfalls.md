@@ -24,8 +24,6 @@ model: claude-opus-5-5
 | 앞 와일드카드 | `LIKE '%abc'` | FULLTEXT(ngram parser), 외부 검색엔진 |
 | 정렬·그룹에 인덱스 미사용 | `Using filesort`, `Using temporary` | 정렬 컬럼을 인덱스 뒤쪽에 포함 |
 | 깊은 OFFSET | `LIMIT 20 OFFSET 1000000` → 100만 행 읽고 버림 | **커서(keyset) 페이지네이션**: `WHERE id < :lastId ORDER BY id DESC LIMIT 20` |
-| N+1 (ORM) | 같은 쿼리 수백 번 | fetch join, `IN` 일괄 조회, batch size |
-| `SELECT *` | 커버링 인덱스 못 탐, 네트워크 낭비 | 필요한 컬럼만 |
 | `OR` 조건, 서로 다른 컬럼 | 인덱스 하나만 쓰거나 풀스캔 | `UNION ALL`로 분리, 또는 index merge 확인 |
 | 통계 오래됨 → 잘못된 실행 계획 | 같은 쿼리가 갑자기 느려짐 | `ANALYZE TABLE`, 히스토그램(`ANALYZE TABLE ... UPDATE HISTOGRAM ON col`), 최후엔 옵티마이저 힌트 |
 
@@ -38,16 +36,10 @@ model: claude-opus-5-5
 
 | 문제 | 원인 | 해결 |
 |---|---|---|
-| `Lock wait timeout exceeded` | 다른 트랜잭션이 행 락을 오래 보유 | 트랜잭션을 짧게. 트랜잭션 안에서 외부 API 호출·사용자 입력 대기 금지 |
-| **Deadlock found** | 두 트랜잭션이 **반대 순서로** 행을 잠금, 또는 RR의 gap lock 충돌 | ① 항상 같은 순서(예: PK 오름차순)로 잠금 ② 인덱스를 타게 해 잠금 범위 축소 ③ 데드락은 정상 상황으로 보고 **애플리케이션에서 재시도** |
-| 인덱스 없는 `UPDATE ... WHERE` | 조건 컬럼에 인덱스가 없으면 **스캔한 모든 행**을 잠금 | 조건 컬럼 인덱스 |
-| RR에서 존재하지 않는 행 `SELECT ... FOR UPDATE` 후 `INSERT` | 두 트랜잭션이 같은 gap lock 보유 → 서로의 INSERT 대기 → 데드락 | `INSERT ... ON DUPLICATE KEY UPDATE`, 유니크 키 충돌 처리, 또는 READ COMMITTED |
-| 대량 `UPDATE/DELETE` 한 방 | 수백만 행 락 + undo 폭증 + 복제 지연 | **청크로 나눠** 1천~1만 행씩 커밋 |
-| 재고·포인트 동시 차감 | 읽고-계산하고-쓰기 사이 경쟁 | `UPDATE ... SET stock = stock - 1 WHERE id = ? AND stock > 0` 한 문장으로, 또는 `FOR UPDATE`, 버전 컬럼 낙관적 락 |
+| `Lock wait timeout exceeded` | 트랜잭션이 행 락을 오래 쥠 (트랜잭션 안에서 외부 API 호출, 인덱스 없는 `UPDATE`가 스캔한 행 전부를 잠금) | 트랜잭션을 짧게, 조건 컬럼에 인덱스 |
+| **Deadlock found** | 두 트랜잭션이 반대 순서로 잠금, 또는 REPEATABLE READ의 gap lock 충돌 | 같은 순서로 잠그고, 데드락은 정상 상황으로 보고 **재시도** |
 
-진단: `SHOW ENGINE INNODB STATUS\G`의 `LATEST DETECTED DEADLOCK`, `performance_schema.data_locks` / `data_lock_waits`, `sys.innodb_lock_waits`. 모든 데드락을 로그로 남기려면 `innodb_print_all_deadlocks=ON`.
-
-락 종류·설계 선택·장애 대응 전체는 [MySQL 락 knowledge 세트](../0004-mysql-lock/02-overview.md)에서 다룬다. gap/next-key lock이 언제 걸리는지는 [RR에서 next-key lock이 걸리는 경우](../../../inquiry/database/0016-mysql-rr-next-key-lock-cases.md)에 쿼리 유형별로 정리돼 있다.
+진단은 `SHOW ENGINE INNODB STATUS\G`의 `LATEST DETECTED DEADLOCK`과 `sys.innodb_lock_waits`. 원인별 사례·설계 선택·대응은 [MySQL 락 — 흔한 함정](../0004-mysql-lock/04-pitfalls.md), gap/next-key lock이 언제 걸리는지는 [RR에서 next-key lock이 걸리는 경우](../../../inquiry/database/0016-mysql-rr-next-key-lock-cases.md).
 
 ### 3. 긴 트랜잭션과 History List
 
@@ -85,7 +77,6 @@ model: claude-opus-5-5
 | `utf8`(=utf8mb3)로 이모지 저장 실패 | `utf8mb4` + `utf8mb4_0900_ai_ci` |
 | 정렬·비교 시 대소문자·악센트 무시(`_ai_ci`)로 유니크 충돌 | 구분이 필요한 컬럼은 `utf8mb4_bin` 또는 `_as_cs` collation |
 | 랜덤 UUID PK → 클러스터드 인덱스 페이지 분할, 삽입 느림 | `BIGINT AUTO_INCREMENT` 또는 시간 순 UUIDv7을 `BINARY(16)`로 |
-| 금액에 `FLOAT`/`DOUBLE` | `DECIMAL` |
 | `TIMESTAMP` 2038년 한계·세션 타임존 변환 | `DATETIME` + 애플리케이션에서 UTC 고정 |
 | `sql_mode` 느슨하게 → 잘린 값이 경고만 내고 저장 | `STRICT_TRANS_TABLES` 유지 (8.x 기본) |
 
@@ -96,14 +87,7 @@ model: claude-opus-5-5
 - 대량 삭제 후에도 파일 크기가 안 줄어듦 → InnoDB는 공간을 재사용만 함. 줄이려면 `OPTIMIZE TABLE`(= 테이블 재작성, 온라인 도구 권장).
 - 임시 테이블이 디스크로 넘침(`Created_tmp_disk_tables` 증가) → 쿼리 개선이 먼저, 그다음 `tmp_table_size`.
 
-### 8. 보안
-
-- `root` 원격 접속 금지, 애플리케이션별 최소 권한 계정, 3306 포트 외부 비공개.
-- SQL 인젝션: 문자열 이어 붙이기 대신 **PreparedStatement/바인딩 파라미터**. MyBatis는 `${}` 대신 `#{}`.
-- TLS 연결(`require_secure_transport=ON`).
-- 8.0은 EOL 이후 보안 패치가 없다 → **8.4 또는 9.7 LTS로 업그레이드**.
-
-### 9. 모니터링 체크리스트
+### 8. 모니터링 체크리스트
 
 | 지표 | 확인 |
 |---|---|
@@ -113,8 +97,6 @@ model: claude-opus-5-5
 | Buffer Pool | 적중률, `Innodb_buffer_pool_pages_dirty` |
 | undo | `History list length` |
 | 복제 | → [장애 대응과 고가용성](./05-failure-modes.md) |
-
-수집은 `mysqld_exporter` + Prometheus/Grafana, Percona Monitoring and Management(PMM), 클라우드라면 RDS Performance Insights / CloudWatch Database Insights 등.
 
 ## 관련 문서
 

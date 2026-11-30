@@ -16,7 +16,7 @@ model: claude-opus-5-5
 ### 1. 등장 배경 (1994~1995)
 
 - 스웨덴의 **Michael "Monty" Widenius**, **David Axmark**, **Allan Larsson**이 1994년 개발을 시작해 1995년 **MySQL AB**를 세우고 첫 버전을 공개했다.
-- 기존 사내 도구(mSQL과 자체 ISAM 기반 UNIREG)로는 속도·기능이 부족해 직접 만든 SQL 서버였다. 이름의 "My"는 Monty의 딸 이름, 로고의 돌고래 이름은 Sakila.
+- 기존 사내 도구(mSQL과 자체 ISAM 기반 UNIREG)로는 속도·기능이 부족해 직접 만든 SQL 서버였다.
 - 당시 상용 DB(Oracle, DB2, SQL Server)는 비싸고 무거웠다. MySQL은 **빠른 읽기, 쉬운 설치, 무료(GPL)** 로 웹 초창기의 수요에 정확히 맞았고, **LAMP 스택**(Linux·Apache·MySQL·PHP)의 M이 됐다.
 - 초기 MySQL은 트랜잭션·외래 키가 없는 MyISAM 엔진 중심이라 "빠르지만 장난감 DB"라는 평가도 받았다.
 
@@ -38,21 +38,12 @@ model: claude-opus-5-5
 | 2018~2023 | 8.0.x | **패치 버전에 신기능을 계속 추가**(InnoDB Cluster, ClusterSet, INSTANT DDL 등) | — 하지만 "패치 업그레이드인데 동작이 바뀐다"는 불만 |
 | 2023 | 릴리스 모델 변경 | **LTS / Innovation** 이원화 | 안정성과 신기능 분리 |
 | 2024 | **8.4 LTS**, 9.0 Innovation | `mysql_native_password` 기본 비활성, 9.0에 `VECTOR` 타입 | 보안 기본값, AI 워크로드 |
-| 2025 | — | MySQL 30주년 | — |
 | 2026.04 | **9.7 LTS** | 8.4 이후 첫 LTS. 동시에 **8.0 EOL** | — |
 | 2026.07 | **26.7** Innovation | **캘린더 버전(연.월)** 으로 번호 체계 변경 | 버전 의미 명확화 |
 
 ### 3. 생태계와 포크
 
-| 제품 | 관계 | 특징 |
-|---|---|---|
-| **MariaDB** | 2009 포크 | 리눅스 배포판 다수가 기본 MySQL로 채택. 10.x부터 MySQL과 점점 갈라짐(InnoDB도 독자 버전) — 완전 호환으로 보면 안 된다 |
-| **Percona Server for MySQL** | 드롭인 대체 | MySQL 호환 + 운영 도구(XtraBackup, PMM, Toolkit) |
-| **Amazon Aurora MySQL** | 클라우드 재구현 | 스토리지 계층을 분산 저장소로 분리 |
-| **Vitess / PlanetScale** | 샤딩 미들웨어 | YouTube에서 시작, MySQL 수평 확장 |
-| **TiDB** | MySQL 프로토콜 호환 분산 DB | NewSQL |
-
-각 대안을 언제 고르나는 [트레이드오프 — 대안 비교](./03-tradeoffs.md#2-대안-비교)에서 다룬다.
+MariaDB(2009 포크, 10.x부터 MySQL과 호환이 갈라짐), Percona Server(드롭인 대체 + 운영 도구), Aurora MySQL(스토리지를 분리한 클라우드 재구현), Vitess·TiDB(수평 확장)가 MySQL에서 갈라지거나 MySQL 호환을 내세운다. 각각 언제 고르나는 [트레이드오프 — 대안 비교](./03-tradeoffs.md#2-대안-비교).
 
 ### 4. 현재 상태 (2026년 11월)
 
