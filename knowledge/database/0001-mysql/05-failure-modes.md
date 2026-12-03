@@ -14,8 +14,6 @@ MySQL은 **원본 한 대에만 쓰고 나머지는 베껴 쓰는** 구조라서
 
 ## 일반 설명
 
-> 구성별 장단점과 고르는 기준은 [트레이드오프 — 고가용성 구성](./03-tradeoffs.md#33-고가용성-구성)에서 다룬다. 이 문서는 **장애가 났을 때 각 구성에서 무슨 일이 일어나나**만 다룬다. 복제·클러스터라는 용어 자체는 [고가용성: Replica와 Cluster](../../../inquiry/distributed-systems/0009-high-availability-replication-vs-cluster-and-patterns.md).
-
 ### 1. 장애 유형
 
 | 장애 | 장애 지점 | 영향 | 대응 |

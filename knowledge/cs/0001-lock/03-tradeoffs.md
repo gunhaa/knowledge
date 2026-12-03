@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 동작 원리는 [개요](./02-overview.md), 고른 뒤 실수는 [흔한 함정](./04-pitfalls.md), 장애는 [장애 유형](./05-failure-modes.md). 이 문서는 솔루션을 가리지 않는 선택 기준을 다룬다. 솔루션 안의 선택(격리 수준, TTL, `synchronized` vs `ReentrantLock`)은 [MySQL 락](../../database/0004-mysql-lock/03-tradeoffs.md), [Redis 락](../../database/0005-redis-lock/03-tradeoffs.md), [Java 락](../../java/0002-java-lock/03-tradeoffs.md).
-
 ### 1. 핵심 설계 선택: 얻은 것과 포기한 것
 
 | 설계 선택 | 얻은 것 | 포기한 것 |

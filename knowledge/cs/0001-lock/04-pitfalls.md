@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 이 문서는 솔루션을 가리지 않고 반복되는 실수를 다룬다. 솔루션 고유의 함정(Redis TTL·Redisson, InnoDB 락 범위, 가상 스레드 등)은 [Java 락 — 흔한 함정](../../java/0002-java-lock/04-pitfalls.md), [MySQL 락 — 흔한 함정](../../database/0004-mysql-lock/04-pitfalls.md), [Redis 락 — 흔한 함정](../../database/0005-redis-lock/04-pitfalls.md)에 있다. 대상 자체가 제 기능을 못 하는 경우는 [장애 유형](./05-failure-modes.md).
-
 ### 1. 층이 맞지 않는 락 (실수)
 
 | 증상 | 원인 |

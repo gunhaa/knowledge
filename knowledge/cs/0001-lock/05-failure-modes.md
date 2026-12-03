@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 이 문서는 락이라는 장치가 제 기능을 못 하는 **방식**을 솔루션 공통으로 다룬다. 솔루션별 감지·복구 절차는 [Java 락 — 장애 대응](../../java/0002-java-lock/05-failure-modes.md), [MySQL 락 — 장애 유형](../../database/0004-mysql-lock/05-failure-modes.md), [Redis 락 — 장애 유형](../../database/0005-redis-lock/05-failure-modes.md)에 있다. 사람이 잘못 써서 생기는 문제는 [흔한 함정](./04-pitfalls.md).
-
 ### 1. 장애 유형 한눈에 보기
 
 | 장애 유형 | 위반되는 성질 | 증상 | 일어나는 층 |

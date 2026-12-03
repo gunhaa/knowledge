@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 이 문서는 락이 **어떻게 동작하나**를 솔루션 공통으로 다룬다. 왜 이렇게 설계했고 언제 무엇을 고르는지는 [트레이드오프](./03-tradeoffs.md), 잘못 쓰는 패턴은 [흔한 함정](./04-pitfalls.md), 장애는 [장애 유형](./05-failure-modes.md)에 있다. 솔루션별 구현은 [Java 락](../../java/0002-java-lock/02-overview.md), [MySQL 락](../../database/0004-mysql-lock/02-overview.md), [Redis 락](../../database/0005-redis-lock/02-overview.md).
-
 ### 1. 락이 푸는 문제
 
 여러 실행 흐름(스레드·트랜잭션·서버)이 같은 데이터를 **읽고 → 판단하고 → 쓰는** 사이에 끼어들면 결과가 틀어진다.

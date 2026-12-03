@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 원인이 **사용자(애플리케이션·운영자)** 인 문제만 다룬다. MySQL 자체의 장애는 [장애 유형](./05-failure-modes.md). MySQL 전반의 운영 문제는 [MySQL 흔한 함정](../0001-mysql/04-pitfalls.md).
-
 ### 1. 락 범위를 키우는 실수
 
 | 실수 | 결과 | 해결 |

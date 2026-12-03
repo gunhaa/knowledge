@@ -13,8 +13,6 @@ model: claude-opus-5-5
 
 ## 일반 설명
 
-> 이 세트는 Java·MySQL·Redis 락 세트가 공통으로 기대는 **개념**을 다룬다. 각 솔루션의 구현과 역사는 해당 세트에 있다 — [Java 락](../../java/0002-java-lock/01-history.md), [MySQL 락](../../database/0004-mysql-lock/01-history.md), [Redis 락](../../database/0005-redis-lock/01-history.md).
-
 ### 1. 등장 배경 (1960년대): 한 기계 안의 동시 실행
 
 - 1960년대 **멀티프로그래밍**·시분할 운영체제가 등장하면서, 여러 프로세스가 메모리·장치 같은 자원을 함께 쓰게 됐다.
