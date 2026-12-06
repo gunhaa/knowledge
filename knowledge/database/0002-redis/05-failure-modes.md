@@ -42,7 +42,7 @@ model: claude-opus-5-5
 
 ### 3. 복제 · Sentinel · Cluster: 세 구성의 관계
 
-셋은 따로 있는 기술이 아니라 **겹쳐 쌓인 구성**이다. 복제 위에 자동 장애 조치를 얹으면 Sentinel, 거기에 샤딩을 더하고 장애 조치를 노드 안에 내장하면 Cluster다.
+공통 개념(외부 감시자 대 내장 투표, 비동기 복제, 쿼럼)은 [고가용성 개요](../../distributed-systems/0002-high-availability/02-overview.md)에 있다. 셋은 따로 있는 기술이 아니라 **겹쳐 쌓인 구성**이다. 복제 위에 자동 장애 조치를 얹으면 Sentinel, 거기에 샤딩을 더하고 장애 조치를 노드 안에 내장하면 Cluster다.
 
 | 구성 | 복제 | 자동 장애 조치 | 샤딩 |
 |---|---|---|---|
@@ -103,7 +103,7 @@ Replica 승격 → x 없음
 
 ### 5. 클라이언트 측 장애 대응
 
-Redis 자체의 HA만큼 중요한 것이 **애플리케이션이 Redis 장애를 어떻게 견디는가**다.
+Redis 자체의 HA만큼 중요한 것이 **애플리케이션이 Redis 장애를 어떻게 견디는가**다. 패턴의 원리는 [Resilience 세트](../../distributed-systems/0003-resilience/02-overview.md)에 있고, 여기서는 Redis에 적용할 때 볼 것만 둔다.
 
 | 항목 | 권장 |
 |---|---|

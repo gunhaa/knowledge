@@ -88,7 +88,7 @@ Redis는 **요리사가 한 명뿐인 아주 빠른 포장마차**다. 재료를
 | 운영 복잡도 | 낮음 | 높음 (리샤딩, 슬롯 관리) |
 | 클라이언트 | Sentinel 지원 클라이언트 | Cluster 지원 클라이언트 (`MOVED`/`ASK` 처리) |
 
-장애 조치가 실제로 어떻게 일어나는지는 [장애 대응 — 복제 · Sentinel · Cluster](./05-failure-modes.md#3-복제--sentinel--cluster-세-구성의-관계)에, 제품을 가리지 않는 복제·클러스터 구성 방식 비교는 [고가용성 구성 방식 — replica vs cluster](../../../inquiry/distributed-systems/0009-high-availability-replication-vs-cluster-and-patterns.md)에 있다.
+장애 조치가 실제로 어떻게 일어나는지는 [장애 대응 — 복제 · Sentinel · Cluster](./05-failure-modes.md#3-복제--sentinel--cluster-세-구성의-관계)에, 제품 공통의 고가용성 선택 기준은 [고가용성 트레이드오프](../../distributed-systems/0002-high-availability/03-tradeoffs.md)에, 복제·클러스터 구성 방식 비교는 [고가용성 구성 방식 — replica vs cluster](../../../inquiry/distributed-systems/0009-high-availability-replication-vs-cluster-and-patterns.md)에 있다.
 
 #### 3.4 엔진과 매니지드 서비스 — 라이선스와 비용으로 고른다
 

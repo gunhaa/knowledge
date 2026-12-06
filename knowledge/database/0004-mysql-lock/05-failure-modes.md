@@ -43,19 +43,13 @@ model: claude-opus-5-5
 
 ### 4. 복제에서의 락
 
-- **replica의 applier도 락을 건다.** replica에서 사용자가 `FOR UPDATE`나 긴 트랜잭션을 실행하면 applier가 그 행에서 기다리고 **복제 지연**이 생긴다. replica는 읽기 전용(`super_read_only=ON`)으로 두고 잠금 읽기를 하지 않는다.
-- **멀티스레드 applier**(`replica_parallel_workers`)에서는 작업자끼리 락 대기·데드락이 날 수 있다. `replica_transaction_retries`(기본 10) 만큼 자동 재시도하고, 그래도 실패하면 SQL 스레드가 멈춘다(`Replica_SQL_Running: No`).
-- `replica_preserve_commit_order=ON`(8.0.27+ 기본)이면 커밋 순서를 지키느라 작업자가 서로 기다리는데, 이 대기와 행 락 대기가 엇갈리면 InnoDB가 감지해 한쪽을 재시도시킨다.
+replica의 복제 적용 스레드도 행 락을 건다. replica에서 잠금 읽기나 긴 트랜잭션을 실행하면 적용이 막혀 **복제 지연**이 생기므로, replica는 읽기 전용(`super_read_only=ON`)으로 두고 잠금 읽기를 하지 않는다. 멀티스레드 적용의 락 대기·재시도 동작은 [replica applier inquiry](../../../inquiry/database/0020-mysql-replica-applier-lock-wait.md).
 
 ### 5. Group Replication multi-primary
 
-| 한계 | 결과 |
-|---|---|
-| **락이 노드 간에 공유되지 않는다** | 노드 A의 `FOR UPDATE`가 노드 B의 같은 행 수정을 막지 못한다. 둘 다 진행하다가 커밋 시 인증(certification)에서 한쪽이 실패 |
-| **인증이 gap lock을 고려하지 않는다** | gap lock 정보는 InnoDB 밖으로 나가지 않는다 → RR의 팬텀 방지가 노드를 넘어서는 보장되지 않는다 |
-| `SELECT ... FOR UPDATE`가 데드락을 낼 수 있다 | 매뉴얼에 명시된 제약. 잠금이 다른 노드에 전달되지 않아 기대한 상호 배제가 이뤄지지 않는다 |
+멀티 primary에서는 **락이 노드 간에 공유되지 않는다**. 노드 A의 `FOR UPDATE`가 노드 B의 같은 행 수정을 막지 못하고, 둘 다 진행하다가 커밋할 때 한쪽이 실패한다. gap lock도 노드를 넘지 않아 팬텀 방지가 노드 사이에서는 보장되지 않는다.
 
-대응: **single-primary 모드**를 기본으로 쓴다. multi-primary가 꼭 필요하면 `group_replication_enforce_update_everywhere_checks=ON`, 같은 행을 쓰는 작업을 한 노드로 라우팅, 커밋 실패를 재시도.
+대응: **단일 primary 모드**를 기본으로 쓴다. 멀티 primary가 꼭 필요할 때의 제약과 설정은 [MySQL Active-Active의 제약](../../../inquiry/database/0018-mysql-active-active-multi-primary-limits.md).
 
 ### 6. 탐지
 

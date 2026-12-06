@@ -45,7 +45,7 @@ Redis 락은 **빠르고 간편한 대신 "가끔 두 명이 동시에 열쇠를
 
 Redis와 etcd의 보장이 왜 다른지(비동기 복제 vs Raft 과반 기록)는 [Redis 복제와 Raft의 차이](../../../inquiry/distributed-systems/0010-redis-replication-vs-raft-and-write-durability.md)에 있다.
 
-DB 락·낙관적 락·유니크 제약·파티셔닝처럼 **Redis 밖 수단까지 포함한 비교**와 고르는 순서는 [락 개론 — 대안 비교](../../cs/0001-lock/03-tradeoffs.md#4-대안-비교)에 있다. 요점은 두 가지다.
+공유 없애기·원자 연산·낙관적 검사처럼 **락이 아닌 일반 전략과의 비교**는 [락 개론 — 대안 비교](../../cs/0001-lock/03-tradeoffs.md#4-대안-비교)에 있다. 요점은 두 가지다.
 
 - 가장 좋은 락은 **필요 없게 만드는 것**이다. 같은 주문을 한 워커에게만 보내면(키 파티셔닝) 락이 사라진다.
 - 보호 대상이 DB 한 곳이면 **DB 안에서 해결**하는 것이 Redis 락 + DB보다 단순하고 정확하다.
@@ -78,8 +78,8 @@ DB 락·낙관적 락·유니크 제약·파티셔닝처럼 **Redis 밖 수단�
 |---|---|---|
 | 단일 인스턴스 | 락 서비스 중단, 재시작 시 락 소실 | 효율용, 락 서비스 중단을 견딜 수 있음 |
 | Replica + Sentinel / Cluster | 장애 조치 순간 일부 락 소실 가능 | 효율용 대부분. 캐시용 Redis와 함께 쓰는 흔한 구성 |
-| Replica + `WAIT 1 timeout` | 복제 확인 후 진행 → 유실 확률 감소(0은 아님) | 유실을 줄이고 싶고 지연을 감수 |
-| Redlock 5대 | 소수 장애 견딤 | 거의 고르지 않는다. 그 비용이면 etcd를 검토 |
+
+유실을 더 줄이는 방법으로 복제 확인을 기다리는 `WAIT`, 독립 마스터 5대의 Redlock이 있지만 둘 다 0으로 만들지 못하고 비용이 커서 거의 고르지 않는다. 그 비용이면 etcd를 검토한다 → [WAIT와 Redlock inquiry](../../../inquiry/database/0021-redis-lock-loss-reduction-wait-redlock.md).
 
 캐시용 Redis와 락용 Redis를 나눌지: 캐시 축출(eviction)·대량 쓰기·`FLUSHALL`이 락에 영향을 줄 수 있으므로, 락이 중요하면 **`noeviction` 정책의 별도 인스턴스(또는 논리 분리)** 를 쓴다 → [흔한 함정](./04-pitfalls.md#9-축출-정책이-락-키를-지움-실수).
 

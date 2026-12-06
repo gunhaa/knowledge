@@ -27,6 +27,8 @@ MySQL은 **원본 한 대에만 쓰고 나머지는 베껴 쓰는** 구조라서
 
 ### 2. 고가용성 구조와 장애 조치
 
+구조·복제 동기화·장애 조치 주체의 공통 개념은 [고가용성 개요](../../distributed-systems/0002-high-availability/02-overview.md)에 있다. 여기서는 MySQL에서 장애 조치가 어떻게 진행되는지만 본다.
+
 #### Active-Standby: 쓰기는 한 대, 나머지는 대기
 
 ```mermaid
@@ -42,44 +44,27 @@ flowchart LR
 
 장애 조치 순서: **장애 감지 → 승격할 standby 선택 → 아직 적용 안 한 변경 적용 → 라우팅 전환 → 클라이언트 재연결**. 구성마다 이 단계를 누가 하느냐가 다르다.
 
-| 구성 | 복제 | 장애 조치 주체 | 장애 때 동작 |
-|---|---|---|---|
-| 비동기·반동기 replica (InnoDB ReplicaSet 포함) | binlog | **사람** 또는 외부 관리 도구 | 감지·승격·라우팅 전환을 따로 해야 한다. 전송 안 된 트랜잭션은 잃는다 |
-| **InnoDB Cluster** (Group Replication 단일 primary) | 과반 합의 | **그룹 자체** | 남은 과반이 새 primary를 뽑고 MySQL Router가 연결을 옮긴다. 과반이 안 남으면 쓰기가 멈춘다 |
-| RDS Multi-AZ DB 인스턴스 | 다른 AZ에 동기 복제 (standby는 읽기 불가) | AWS | DNS를 standby로 전환. 보통 1~2분 |
-| RDS Multi-AZ DB 클러스터 | 반동기, 읽기 가능한 reader 2대 | AWS | reader가 **밀린 변경을 다 적용한 뒤** 승격 → 복제 지연이 크면 장애 조치도 길어진다. AWS 블로그 기준 보통 35초 안팎 |
-| Aurora MySQL | 3개 AZ에 6벌 쓰는 공유 스토리지 | AWS | 우선순위 높은 레플리카를 승격. 스토리지를 공유해 복제 지연에 덜 묶인다 |
-| 리전 간 (InnoDB ClusterSet, Aurora Global Database) | 리전 사이는 비동기 | 사람 판단 + 도구 | 리전 장애 때 보조 리전을 승격. 리전 간 지연만큼 유실될 수 있다 |
+| 구성 | 장애 조치 주체 | 장애 때 동작 |
+|---|---|---|
+| 비동기·반동기 replica | 사람 또는 외부 관리 도구 | 감지·승격·라우팅 전환을 따로 해야 한다. 전송되지 않은 트랜잭션은 잃는다 |
+| **InnoDB Cluster** | 그룹 자체 (과반 합의) | 남은 과반이 새 primary를 뽑고 MySQL Router가 연결을 옮긴다. 과반이 안 남으면 쓰기가 멈춘다 |
+| 매니지드 (RDS, Aurora) | 클라우드 업체 | 수십 초~2분 안팎. 형태별 차이 → [MySQL Active-Standby의 세부 선택](../../../inquiry/database/0019-mysql-ha-failover-and-managed-options.md#2-aws-매니지드-형태) |
 
-#### Active-Active: 여러 대가 동시에 쓰기를 받는다
+#### Active-Active
 
-```mermaid
-flowchart LR
-    app["애플리케이션"] --> n1["노드 1"] & n2["노드 2"] & n3["노드 3"]
-    n1 <-- "커밋 전 충돌 검사<br/>(과반 합의·인증)" --> n2
-    n2 <--> n3
-    n1 <--> n3
-    n2 -. "같은 행을 먼저 커밋한 쪽이 이김<br/>진 쪽은 커밋 시 롤백" .-> app
-```
-
-Group Replication 멀티 primary 모드와 Galera(Percona XtraDB Cluster, MariaDB Galera)가 이 구조다.
-
-- 노드 하나가 죽어도 **승격 단계가 없다**. 다른 노드로 보내면 된다. 과반이 남아야 하는 건 같다.
-- 대신 장애가 없을 때도 문제가 생긴다. 다른 노드에서 같은 행을 고친 트랜잭션은 커밋할 때 롤백된다. `SELECT … FOR UPDATE` 같은 락은 그 노드 안에서만 유효해 노드 사이 상호 배제가 되지 않는다. 같은 객체에 대한 DDL과 DML을 서로 다른 노드에서 동시에 실행하는 것도 지원되지 않는다.
-- 락 관점의 자세한 동작: [MySQL 락 — Group Replication multi-primary](../0004-mysql-lock/05-failure-modes.md#5-group-replication-multi-primary), [락 다중화 구성별 동작](../../cs/0001-lock/05-failure-modes.md).
+Group Replication 멀티 primary와 Galera가 이 구조다. 노드 하나가 죽어도 승격 단계는 없지만, 장애가 없을 때도 같은 행을 다른 노드에서 고친 트랜잭션이 커밋 때 롤백되고, `FOR UPDATE` 락은 노드 안에서만 유효하다. 제약 목록은 [MySQL Active-Active의 제약](../../../inquiry/database/0018-mysql-active-active-multi-primary-limits.md), 락 관점은 [MySQL 락 — Group Replication multi-primary](../0004-mysql-lock/05-failure-modes.md#5-group-replication-multi-primary).
 
 ### 3. 장애 때 생기는 문제
 
-| 문제 | 생기는 구성 | 원인 → 영향 | 대응 |
-|---|---|---|---|
-| **커밋 유실** | 비동기 | primary가 커밋 응답 후 replica로 보내기 전에 죽음 → 승격된 쪽에 없음 | 반동기 또는 Group Replication |
-| | 반동기 | replica ACK가 시간 안에 안 오면(`rpl_semi_sync_source_timeout`, 기본 10초) **비동기로 강등** → 그 뒤부터는 비동기와 같음 | 강등을 지표로 감시. ACK를 줄 replica를 2대 이상 |
-| **스플릿 브레인** | 비동기·반동기 + 외부 감시 | 옛 primary가 죽은 게 아니라 고립됐을 뿐인데 standby를 승격 → 두 primary가 각자 쓰기를 받음 → 데이터가 갈라져 되돌리기 어려움 | 옛 primary를 확실히 막는 fencing(`super_read_only`, 네트워크 차단), 과반 합의 구성 |
-| **쓰기 중단 (과반 상실)** | Group Replication | 3대 중 2대를 잃거나 네트워크가 갈라져 과반이 없음 → 소수 쪽 트랜잭션은 **막힌 채 대기**(`group_replication_unreachable_majority_timeout` 기본 0이면 계속) | 노드를 3대 이상 홀수로, 서로 다른 AZ에. 강제 복구(`forceQuorumUsingPartitionOf()`)는 다른 쪽이 정말 멈췄는지 확인한 뒤의 최후 수단 |
-| **장애 조치 지연** | 모든 Active-Standby | 감지 시간 + 밀린 변경 적용 시간 + 라우팅 전환 + 클라이언트가 옛 주소를 붙잡는 시간 | 복제 지연을 낮게 유지, 접속은 라우터·엔드포인트로, 커넥션 풀의 연결 수명을 짧게 |
-| **복제 지연** | replica가 있는 모든 구성 | replica 적용이 primary를 못 따라감 → replica 읽기가 옛 데이터, 장애 조치 때 유실·지연 증가 | 원인(대량 트랜잭션, PK 없는 테이블, replica 성능)을 고치고, 쓰기 직후 읽기는 primary로 |
-| **복제 중단** | replica | 중복 키·누락 행 같은 불일치로 적용 스레드가 멈춤 → 그 replica는 승격 후보에서 빠짐 | 무작정 건너뛰지 말고 원인 확인. 불확실하면 Clone으로 replica 재구축 |
-| **쓰기 충돌 롤백** | Active-Active | 다른 노드가 같은 행을 먼저 커밋 → 내 트랜잭션은 커밋 때 실패 | 같은 행 쓰기는 한 노드로 보내거나 단일 primary로, 커밋 실패는 재시도 |
+커밋 유실, 스플릿 브레인, 과반 상실, 장애 조치 지연의 원리는 [고가용성 장애 유형](../../distributed-systems/0002-high-availability/05-failure-modes.md)에 있다. 여기서는 MySQL에서 볼 것만 정리한다.
+
+| 문제 | MySQL에서 | 대응 |
+|---|---|---|
+| **반동기 강등** | replica ACK가 `rpl_semi_sync_source_timeout`(기본 10초) 안에 안 오면 비동기로 강등 → 그 뒤 장애 조치 때 커밋 유실 | 강등을 지표로 감시. ACK를 줄 replica를 2대 이상 |
+| **스플릿 브레인** | 외부 관리 도구 구성에서 고립된 옛 primary가 쓰기를 계속 받음 | 옛 primary 차단(`super_read_only`, 네트워크 차단), 또는 InnoDB Cluster |
+| **과반 상실** | InnoDB Cluster 소수 쪽 트랜잭션이 막힌 채 대기 | 노드를 서로 다른 AZ에. 강제 복구(`forceQuorumUsingPartitionOf()`)는 다른 쪽이 정말 멈췄는지 확인한 뒤의 최후 수단 |
+| **복제 지연** | 대량 트랜잭션, PK 없는 테이블, replica 성능, replica의 락 대기([applier inquiry](../../../inquiry/database/0020-mysql-replica-applier-lock-wait.md)) | 원인을 고치고, 쓰기 직후 읽기는 primary로 |
+| **복제 중단** | 중복 키·누락 행 같은 불일치로 적용 스레드가 멈춤 → 그 replica는 승격 후보에서 빠짐 | 무작정 건너뛰지 말고 원인 확인. 불확실하면 Clone으로 replica 재구축 |
 
 ### 4. 복제로 못 막는 장애: 운영 실수
 
@@ -100,7 +85,7 @@ Group Replication 멀티 primary 모드와 Galera(Percona XtraDB Cluster, MariaD
 - [MySQL 트레이드오프 — 무엇을 얻고 무엇을 포기했나, 언제 고르나](./03-tradeoffs.md)
 - [MySQL 운영 시 흔한 함정과 해결 방법](./04-pitfalls.md)
 - [MySQL 락 장애 유형과 대응](../0004-mysql-lock/05-failure-modes.md)
-- [락 장애 유형 — 락 저장소 다중화](../../cs/0001-lock/05-failure-modes.md)
+- [락 장애 유형과 대응](../../cs/0001-lock/05-failure-modes.md)
 - [고가용성: Replica와 Cluster는 무엇을 정의하나, 그리고 다른 방법들](../../../inquiry/distributed-systems/0009-high-availability-replication-vs-cluster-and-patterns.md)
 
 ## 참고 자료

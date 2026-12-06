@@ -56,44 +56,19 @@ PostgreSQL과의 락·MVCC 차이는 [MySQL과 PostgreSQL의 락 처리 차이](
 
 #### 3.3 고가용성 구성
 
-장애 때 각 구성이 실제로 어떻게 동작하는지는 [장애 대응 2절](./05-failure-modes.md#2-고가용성-구조와-장애-조치)에서 다룬다. 여기서는 **무엇을 얻고 무엇을 내주나**만 본다. 고를 것은 네 가지다.
+공통 축(구조, 복제 동기화, 장애 조치 주체, 배치)의 뜻과 고르는 기준은 [고가용성 트레이드오프](../../distributed-systems/0002-high-availability/03-tradeoffs.md)에 있다. 여기서는 MySQL에서 각 선택이 무엇인지만 본다. 장애 때의 동작은 [장애 대응 2절](./05-failure-modes.md#2-고가용성-구조와-장애-조치).
 
-**① 구조: Active-Standby vs Active-Active**
-
-| 구조 | 얻는 것 | 대가 | 맞는 경우 |
+| 공통 선택 | MySQL에서 | 얻는 것 | 대가 |
 |---|---|---|---|
-| **Active-Standby** (primary 1대만 쓰기) | 쓰기 충돌이 없다. 락·격리 수준·DDL이 단일 서버와 똑같이 동작 | standby는 쓰기에 놀고(읽기 분산에는 쓸 수 있음), 장애 조치 동안 쓰기가 멈춘다 | 대부분의 OLTP. **기본값** |
-| **Active-Active** (Group Replication 멀티 primary, Galera) | 승격 단계가 없어 노드 하나가 죽어도 다른 노드로 바로 쓴다 | **쓰기 처리량은 늘지 않는다** — 모든 노드가 모든 쓰기를 적용하기 때문. 다른 노드와 같은 행을 쓰면 커밋 때 롤백, `FOR UPDATE` 락은 노드 안에서만 유효, SERIALIZABLE 불가, 연쇄 외래 키는 불일치 위험 | 쓰기 지점이 여러 곳이어야 하고 같은 행을 동시에 쓰는 일이 거의 없을 때. 쓰기 확장이 목적이면 샤딩(Vitess, TiDB)을 본다 |
+| Active-Standby + 비동기 | 기본 binlog 복제 | 커밋 지연 없음 | 장애 조치 때 복제 지연만큼 유실 |
+| Active-Standby + 반동기 + 외부 관리 도구 | 반동기(`AFTER_SYNC`) + 관리 도구 | 유실 거의 0, 2대로 시작 | 커밋마다 replica ACK 1 RTT(AZ 간 약 1ms). ACK가 시간 안에 안 오면(기본 10초) **비동기로 강등**. 도구 운영과 스플릿 브레인 위험 |
+| Active-Standby + 내장 합의 | **InnoDB Cluster** (Group Replication 단일 primary + MySQL Router) | 유실 0, 스플릿 브레인 없음 | 3대 이상, 과반을 잃으면 쓰기 중단 |
+| 매니지드 | RDS, Aurora | 감지·승격·전환을 맡김 | 장애 조치 동작을 조정할 수 없음, 비용과 종속 |
+| Active-Active | Group Replication 멀티 primary, Galera | 승격 단계 없음 | **쓰기 처리량은 늘지 않는다**. 같은 행은 커밋 때 롤백, 락은 노드 안에서만 유효 → 기본값으로 쓰지 않는다 |
 
-MySQL 공식 문서도 멀티 primary에서 위 제약을 열거하고, 기본값은 단일 primary 모드다. InnoDB Cluster도 단일 primary로 만든다.
-
-**② 복제 동기화: 커밋 응답을 언제 주나**
-
-| 방식 | 커밋 지연 비용 | 유실(RPO) | 제약 |
-|---|---|---|---|
-| 비동기 (기본) | 없음 | 복제 지연만큼 | — |
-| 반동기 (`AFTER_SYNC`) | 커밋마다 replica ACK 1 RTT (같은 AZ 수백 µs, AZ 간 약 1ms) | 거의 0 | ACK가 시간 안에 안 오면(기본 10초) **비동기로 강등** → 그 순간부터 RPO가 비동기와 같다 |
-| Group Replication (InnoDB Cluster) | 과반 합의 1 RTT + 충돌 검사 | 과반이 살아 있으면 0 | 최대 9대, 모든 테이블 PK 필수, 트랜잭션 크기 한도(기본 약 143MiB) 초과 시 롤백 |
-
-**③ 장애 조치 주체: 누가 승격을 결정하나**
-
-| 주체 | 얻는 것 | 대가 | 네트워크 분리 때 |
-|---|---|---|---|
-| 사람 (수동, InnoDB ReplicaSet) | 가장 단순. 잘못된 자동 승격이 없다 | RTO가 사람이 알아채고 대응하는 시간(수 분~수십 분) | 사람이 판단 |
-| 외부 관리 도구 (비동기·반동기 + 감시 도구) | 2대로도 자동 장애 조치 | 감시 도구 자체를 운영·이중화해야 한다. 판단이 틀리면 스플릿 브레인 | **가용성 우선** — 고립된 옛 primary가 계속 쓰기를 받을 수 있다. fencing 필요 |
-| 내장 합의 (InnoDB Cluster) | 스플릿 브레인이 구조적으로 없다. 장애 조치가 수 초~수십 초 | **3대 이상** 필요, 과반을 잃으면 쓰기 중단 | **일관성 우선** — 소수 쪽은 쓰기를 멈춘다 |
-| 매니지드 (RDS·Aurora) | 감지·승격·DNS 전환을 맡긴다 | 장애 조치 동작·시간을 직접 조정할 수 없다 | 클라우드 업체가 처리 |
-
-**④ 배치와 매니지드 형태**
-
-| 선택 | 견디는 장애 | 비용·지연 |
-|---|---|---|
-| 같은 AZ에 여러 대 | 노드 장애 | 가장 싸고 빠르지만 AZ 장애에 전부 멈춤 |
-| **AZ를 나눠 3대** | 노드·AZ 장애 | 반동기·합의의 커밋마다 AZ 간 RTT(약 1ms) |
-| 리전 간 복제 (InnoDB ClusterSet, Aurora Global Database) | 리전 장애 | 리전 사이는 비동기 → 리전 장애 때 지연만큼 유실. 승격은 보통 사람이 결정 |
-| RDS Multi-AZ DB 인스턴스 | 노드·AZ 장애 | standby 비용을 내지만 **standby는 읽기 불가**. 장애 조치 보통 1~2분 |
-| RDS Multi-AZ DB 클러스터 | 노드·AZ 장애 | 3대 비용, reader 2대는 읽기 가능. 장애 조치 보통 35초 안팎이지만 **복제 지연이 크면 길어진다** |
-| Aurora MySQL | 노드·AZ 장애 (스토리지는 3 AZ에 6벌) | 레플리카는 읽기 가능, 장애 조치 수십 초. I/O·레플리카 비용과 AWS 종속 |
+**세부 선택**
+- Active-Active의 제약(락·gap lock 한계, SERIALIZABLE 불가, Group Replication 크기 제한) → [MySQL Active-Active의 제약](../../../inquiry/database/0018-mysql-active-active-multi-primary-limits.md)
+- 수동 장애 조치(InnoDB ReplicaSet), 외부 관리 도구 현황, RDS Multi-AZ 인스턴스·클러스터와 Aurora 비교, 리전 간 복제(ClusterSet, Aurora Global Database) → [MySQL Active-Standby의 세부 선택](../../../inquiry/database/0019-mysql-ha-failover-and-managed-options.md)
 
 #### 3.4 릴리스 트랙 — LTS가 기본
 
