@@ -56,7 +56,7 @@ PostgreSQL과의 락·MVCC 차이는 [MySQL과 PostgreSQL의 락 처리 차이](
 
 #### 3.3 고가용성 구성
 
-공통 축(구조, 복제 동기화, 장애 조치 주체, 배치)의 뜻과 고르는 기준은 [고가용성 트레이드오프](../../distributed-systems/0002-high-availability/03-tradeoffs.md)에 있다. 여기서는 MySQL에서 각 선택이 무엇인지만 본다. 장애 때의 동작은 [장애 대응 2절](./05-failure-modes.md#2-고가용성-구조와-장애-조치).
+공통 선택(구조, 복제 동기화, 장애 조치 주체, 배치)의 뜻과 고르는 기준은 [고가용성 트레이드오프](../../distributed-systems/0002-high-availability/03-tradeoffs.md)에 있다. 여기서는 MySQL에서 각 선택이 무엇인지만 본다. 장애 때의 동작은 [장애 대응 2절](./05-failure-modes.md#2-고가용성-구조와-장애-조치).
 
 | 공통 선택 | MySQL에서 | 얻는 것 | 대가 |
 |---|---|---|---|
