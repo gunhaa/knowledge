@@ -83,6 +83,8 @@ flowchart LR
 | 장애 조치 (Failover) | 주 DB가 죽으면 복제본으로 넘어가고 유실이 없나 | 수동 리허설 |
 | 백업 복구 (DR) | 백업에서 실제로 복구되나, 얼마나 걸리나 | 정기 복구 훈련 |
 
+- 카오스 테스트로 확인할 패턴은 [Resilience 개요](../../knowledge/distributed-systems/0003-resilience/02-overview.md), 장애 조치는 [고가용성 흔한 함정](../../knowledge/distributed-systems/0002-high-availability/04-pitfalls.md#1-장애-조치를-해-본-적이-없음-실수).
+
 ### 6. 배포 직전·직후 (운영 환경에서 제한적으로)
 
 | 방법 | 확인하는 것 | 주의 |
