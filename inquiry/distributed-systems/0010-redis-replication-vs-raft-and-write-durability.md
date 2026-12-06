@@ -90,6 +90,7 @@ etcd는 **작은 설정·메타데이터를 강한 일관성으로 저장하는 
 
 ### 관련 문서
 
+- [고가용성 개요 — 복제 동기화: 언제 "성공"이라고 답하나](../../knowledge/distributed-systems/0002-high-availability/02-overview.md#4-복제-동기화-언제-성공이라고-답하나)
 - [Redis 장애 대응 — 복제 · Sentinel · Cluster](../../knowledge/database/0002-redis/05-failure-modes.md#3-복제--sentinel--cluster-세-구성의-관계)
 - [Redis 장애 대응 — 데이터 유실과 스플릿 브레인](../../knowledge/database/0002-redis/05-failure-modes.md#4-데이터-유실과-스플릿-브레인)
 - [Redis 락의 역사 — Redlock 논쟁](../../knowledge/database/0005-redis-lock/01-history.md#3-redlock-논쟁의-요지)

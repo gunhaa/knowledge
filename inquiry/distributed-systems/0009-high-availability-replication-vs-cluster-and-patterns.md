@@ -129,6 +129,8 @@ model: claude-opus-5-5
 
 ## 관련 문서
 
+- [고가용성 knowledge 세트 (구조·복제 동기화·장애 조치·배치)](../../knowledge/distributed-systems/0002-high-availability/02-overview.md)
+- [Resilience knowledge 세트 (타임아웃·재시도·서킷 브레이커·부하 차단)](../../knowledge/distributed-systems/0003-resilience/02-overview.md)
 - [Redis 장애 대응과 고가용성 (Replication·Sentinel·Cluster)](../../knowledge/database/0002-redis/05-failure-modes.md)
 - [MySQL 장애 대응과 고가용성 (반동기·InnoDB Cluster·ClusterSet)](../../knowledge/database/0001-mysql/05-failure-modes.md)
 - [Java 애플리케이션 장애 대응과 고가용성 (상태 없는 다중 인스턴스)](../../knowledge/java/0001-java/05-failure-modes.md)
