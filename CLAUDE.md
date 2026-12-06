@@ -54,7 +54,7 @@ model: claude-opus-5-5   # author: agent일 때만. 모르면 unknown
 | `ai/` | LLM 기초(파운데이션 모델, 파라미터, VRAM, 양자화, 임베딩, 모델 평가), LLM 아키텍처 연재·추론(CoT, 에이전틱 툴콜), KV 캐시, function calling·structured output, LLM API 서비스, RAG 설계·평가, 강화학습, 음성 AI(STT·화자 분리), 신경과학×AI |
 | `game-ai/` | 게임 AI·게임플레이 에이전트(FSM·BT·GOAP·LLM 하이브리드), 스타크래프트 봇·RL, 인간-AI 협동 플레이 |
 | `database/` | DB 이론·실무(트리거, MVCC, 락, 격리 수준), MySQL, PostgreSQL(pg_bigm, pgvector), Redis, ClickHouse |
-| `distributed-systems/` | 복제, 합의, 로그 추상화, 데이터 통합, 고가용성 구성, Kafka·메시지 큐 |
+| `distributed-systems/` | 복제, 합의, 로그 추상화, 데이터 통합, 고가용성 구성, resilience(타임아웃·재시도·서킷 브레이커·부하 차단), Kafka·메시지 큐 |
 | `web/` | HTTP·TLS·CORS 등 웹 프로토콜, Nginx/OpenResty, Kong, SEO·GEO |
 | `infra/` | Kubernetes, Docker, AWS, 관측성(로그·메트릭·트레이스), systemd |
 | `cs/` | 컴퓨터공학 기초 개념(일급 객체, IEEE 754), 리눅스/OS(cgroup, 프로세스, 터미널), 알고리즘, 동시성·락 개론(상호 배제, 데드락, 분산 락 공통 원리) |
