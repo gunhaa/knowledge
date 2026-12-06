@@ -115,16 +115,16 @@ spring:
 
 ### 7. 의존성 장애에 대한 복원력
 
-한 인스턴스의 장애보다 흔한 것은 **느려진 외부 의존성이 스레드를 묶어 전체가 멈추는** 경우다.
+한 인스턴스의 장애보다 흔한 것은 **느려진 외부 의존성이 스레드를 묶어 전체가 멈추는** 경우다. 패턴의 원리와 선택 기준은 [Resilience 세트](../../distributed-systems/0003-resilience/02-overview.md)에 있고, 여기서는 Java 구현만 둔다.
 
-| 패턴 | 구현 | 목적 |
-|---|---|---|
-| **타임아웃** | HTTP·DB·Redis 모든 호출에 연결/읽기 타임아웃 | 무한 대기 방지 (기본값이 무제한인 클라이언트가 많다) |
-| 재시도 + 백오프 + 지터 | Resilience4j Retry, Spring Retry | 일시 장애 흡수. **멱등 작업만** |
-| **서킷 브레이커** | Resilience4j CircuitBreaker | 죽은 의존성 호출을 빨리 실패시켜 자원 보호 |
-| **벌크헤드** | 의존성별 스레드 풀·세마포어 분리 | 한 의존성 지연이 전체 스레드를 잠식하지 않게 |
-| 폴백·기능 축소 | 캐시된 응답, 기본값 | 부분 장애 시 핵심 기능 유지 |
-| 부하 차단 | 레이트 리밋, 큐 길이 제한 | 과부하에서 전부 실패하는 대신 일부만 거절 |
+| 패턴 | Java 구현 |
+|---|---|
+| **타임아웃** | `HttpClient.connectTimeout`·요청별 `timeout`, Hikari `connectionTimeout`, Lettuce `commandTimeout`, Resilience4j TimeLimiter |
+| 재시도 | Resilience4j Retry, Spring Retry (`@Retryable`) |
+| **서킷 브레이커** | Resilience4j CircuitBreaker, Spring Cloud CircuitBreaker |
+| **벌크헤드** | Resilience4j Bulkhead(세마포어)·ThreadPoolBulkhead, 의존성별 `ExecutorService` |
+| 폴백 | Resilience4j 데코레이터의 `fallbackMethod` |
+| 속도 제한 | Resilience4j RateLimiter |
 
 가상 스레드를 쓰면 스레드 고갈은 줄지만, 대신 **DB 커넥션 풀·외부 API 한도가 새 병목**이 된다. 세마포어로 동시 호출 수를 제한한다.
 
@@ -149,6 +149,8 @@ Micrometer + Prometheus/Grafana, OpenTelemetry로 수집하고, JFR은 장애 �
 | 의존성 지연 | Toxiproxy, Chaos Mesh로 DB/HTTP 지연 주입 | 타임아웃·서킷 브레이커가 동작하는지, 스레드 고갈이 없는지 |
 | 배포 중 요청 | 부하 걸고 롤링 배포 | 5xx 없이 끝나는지 |
 
+장애 주입으로 무엇을 확인할지는 [Resilience 흔한 함정 — 시험해 본 적 없음](../../distributed-systems/0003-resilience/04-pitfalls.md#11-시험해-본-적-없음-실수)에 있다.
+
 ## 관련 문서
 
 - [Java의 역사](./01-history.md)
@@ -156,6 +158,7 @@ Micrometer + Prometheus/Grafana, OpenTelemetry로 수집하고, JFR은 장애 �
 - [Java 트레이드오프와 선택 기준](./03-tradeoffs.md)
 - [Java 개발·운영 시 흔한 함정과 해결 방법](./04-pitfalls.md)
 - [Java 락 장애 대응과 다중 인스턴스 환경](../0002-java-lock/05-failure-modes.md)
+- [Resilience 개요와 기본 패턴](../../distributed-systems/0003-resilience/02-overview.md)
 
 ## 참고 자료
 
