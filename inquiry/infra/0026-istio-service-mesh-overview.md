@@ -76,6 +76,7 @@ k8s는 Pod를 띄우고 Service로 묶어 주지만, **서비스 간 통신의 "
 ## 관련 문서
 
 - [Kubernetes 트레이드오프와 선택 기준](../../knowledge/infra/0001-kubernetes/03-tradeoffs.md)
+- [Resilience 트레이드오프 — 라이브러리 vs 서비스 메시](../../knowledge/distributed-systems/0003-resilience/03-tradeoffs.md#4-구현-위치-라이브러리-vs-서비스-메시게이트웨이)
 
 **출처**
 - [Istio 1.29.x Releases | istio.io](https://istio.io/latest/news/releases/1.29.x/)
