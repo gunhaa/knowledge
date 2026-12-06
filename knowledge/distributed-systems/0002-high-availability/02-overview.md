@@ -50,7 +50,7 @@ flowchart LR
 
 ### 3. 구조: Active-Standby vs Active-Active
 
-가장 먼저 정하는 축은 **쓰기를 몇 곳에서 받나**다.
+가장 먼저 정할 것은 **쓰기를 몇 곳에서 받나**다.
 
 ```mermaid
 flowchart LR
