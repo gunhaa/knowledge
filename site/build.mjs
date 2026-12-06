@@ -301,7 +301,7 @@ const META_FIELDS = [
   ['author', '작성', (v) => AUTHOR_LABELS[v] ?? v],
   ['model', '모델', (v) => (v === 'unknown' ? '알 수 없음' : modelLabel(v))],
 ];
-function docMeta(frontmatter, { updated, source } = {}) {
+function docMeta(frontmatter, { updated } = {}) {
   const rows = [];
   for (const [key, label, render] of META_FIELDS) {
     if (frontmatter[key] != null) rows.push([label, escapeHtml(String(render(frontmatter[key])))]);
@@ -310,7 +310,6 @@ function docMeta(frontmatter, { updated, source } = {}) {
   if (updated && (frontmatter.created == null || updated > ymd(frontmatter.created))) {
     rows.splice(frontmatter.created != null ? 1 : 0, 0, ['수정일', escapeHtml(updated)]);
   }
-  if (source) rows.push(['원문', `<a class="gh source" href="${escapeHtml(source)}">GitHub에서 보기</a>`]);
   // 조회수는 views.js가 숫자를 채우고 줄을 드러낸다
   if (VIEWS_API) rows.push(['조회', '<span data-views></span>', 'hidden']);
   if (!rows.length) return '';
@@ -392,10 +391,12 @@ for (const set of sets) {
       .join('<br>');
     const docDistilled = distilledFor(`${set.topic}/${set.dir}/${doc.name}`, `${set.topic}/${set.dir}`, set.topic);
     const extras = [distilledLink(docDistilled), ...labsLinks(`${set.topic}/${set.dir}`)].join('<br>');
-    const marginNav = `<p class="nav-holder"><span class="marginnote margin-nav"><strong>${escapeHtml(set.label)}</strong><br>${navItems}<br><br>${extras}<br><a href="../../index.html">← 전체 목록</a></span></p>`;
+    // 이 문서의 원본 md (GitHub)
+    const sourceLink = kindLink(`${GITHUB_BLOB}knowledge/${encodeURI(doc.rel)}`, '원본 보기', 'gh source');
+    const marginNav = `<p class="nav-holder"><span class="marginnote margin-nav"><strong>${escapeHtml(set.label)}</strong><br>${navItems}<br><br>${sourceLink}<br>${extras}<br><a href="../../index.html">← 전체 목록</a></span></p>`;
 
     const crumbs = `<a class="home" href="../../index.html"><img class="avatar-sm" src="${AVATAR(40)}" alt="" width="20" height="20">${SITE_TITLE}</a> / ${escapeHtml(topicLabel)} / ${escapeHtml(set.label)}`;
-    const meta = docMeta(frontmatter, { updated: lastModified.get(doc.rel), source: `${GITHUB_BLOB}knowledge/${encodeURI(doc.rel)}` });
+    const meta = docMeta(frontmatter, { updated: lastModified.get(doc.rel) });
 
     const out = path.join(DIST, doc.rel.replace(/\.md$/, '.html'));
     fs.mkdirSync(path.dirname(out), { recursive: true });
