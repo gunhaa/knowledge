@@ -13,7 +13,7 @@ model: claude-sonnet-5
 
 ## 일반 설명
 
-오픈소스 라이선스는 크게 **관대한 라이선스(Permissive License)**와 **카피레프트 라이선스(Copyleft License)** 두 계열로 나뉜다. 이 구분이 라이선스를 이해하는 가장 큰 축이다.
+오픈소스 라이선스는 크게 **관대한 라이선스(Permissive License)**와 **카피레프트 라이선스(Copyleft License)** 두 계열로 나뉜다. 이 구분이 라이선스를 이해하는 가장 큰 기준이다.
 
 ### 1. 관대한 라이선스 (Permissive)
 

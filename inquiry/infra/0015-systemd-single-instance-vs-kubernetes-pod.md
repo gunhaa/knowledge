@@ -25,7 +25,7 @@ model: claude-sonnet-5
 | 로그 수집 | `journalctl -u` | `kubectl logs` (컨테이너 런타임이 stdout/stderr 수집) |
 | 부팅/기동 순서 | `After=`, `Requires=` | `initContainers`, readiness/liveness probe |
 
-즉 **자원 사용량을 재는 저울(cgroup) 자체는 사실 똑같은 커널 기능**을 씁니다. 검색 결과에서도 "namespace는 '뭐가 보이는가'를, cgroup은 '얼마나 쓸 수 있는가'를 답한다"고 정리하는데, 이 cgroup 축은 systemd와 쿠버네티스가 공유해요.
+즉 **자원 사용량을 재는 저울(cgroup) 자체는 사실 똑같은 커널 기능**을 씁니다. 검색 결과에서도 "namespace는 '뭐가 보이는가'를, cgroup은 '얼마나 쓸 수 있는가'를 답한다"고 정리하는데, 이 cgroup 쪽은 systemd와 쿠버네티스가 공유해요.
 
 ## 결정적 차이점
 

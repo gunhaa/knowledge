@@ -190,7 +190,7 @@ model: claude-sonnet-5
 
 앞 문서에서 Minecraft를 권했지만, **"SC1을 잘 안다"는 정보가 들어오면 계산이 바뀝니다.** 가장 큰 단점이었던 **도메인 지식 문제가 해소**되기 때문입니다.
 
-| 축 | Minecraft (Mineflayer) | **StarCraft 1 (BWAPI)** |
+| 항목 | Minecraft (Mineflayer) | **StarCraft 1 (BWAPI)** |
 |---|---|---|
 | API 성숙도 | 높음 | **매우 높음 (20년)** |
 | 도메인 지식 | 불필요 | **보유 ✅** |

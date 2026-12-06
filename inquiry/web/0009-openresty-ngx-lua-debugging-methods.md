@@ -54,7 +54,7 @@ model: unknown
 
 ## 요약
 
-> nginx+Lua 디버깅은 "**개발 단계 vs 운영 단계**", "**로직 버그 vs 크래시**"라는 두 축으로 도구가 갈려요. 개발 중 로직 버그는 로그나 원격 디버거로, 운영 중 크래시나 재현 안 되는 문제는 GDB/SystemTap 계열로 접근하는 게 정석이에요.
+> nginx+Lua 디버깅은 "**개발 단계 vs 운영 단계**", "**로직 버그 vs 크래시**"라는 두 기준으로 도구가 갈려요. 개발 중 로직 버그는 로그나 원격 디버거로, 운영 중 크래시나 재현 안 되는 문제는 GDB/SystemTap 계열로 접근하는 게 정석이에요.
 
 Sources:
 - [OpenResty - Debugging (공식 문서)](https://openresty.org/en/debugging.html)

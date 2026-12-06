@@ -336,7 +336,7 @@ def enforce(req, claims):
 
 ### 8. 자체 구현 vs 위임
 
-| 축 | 자체 구현 | IdP 위임 (Auth0/Okta/Entra ID/Keycloak/Cognito) |
+| 항목 | 자체 구현 | IdP 위임 (Auth0/Okta/Entra ID/Keycloak/Cognito) |
 |---|---|---|
 | 통제력 | 높음 | 정책 범위 내 |
 | 초기 비용 | 낮음 | 라이선스/MAU 과금 |

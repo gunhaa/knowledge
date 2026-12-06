@@ -111,7 +111,7 @@ ACM Computing Surveys에 실린 *A Survey on Large Language Model-Based Game Age
 | 벤치마크 | 시기 | 구성 | 특징 |
 |---|---|---|---|
 | **BALROG** | 2024/11 | **NetHack(NLE), MiniHack, Crafter, Baba Is AI, BabyAI, TextWorld** — 6개 RL 환경 | 매우 어려워서 **장기 계획·공간 추론·내비게이션**의 세밀한 진전을 관측 가능 |
-| **DSGBench** | 2025/03 (ICASSP 2026) | **StarCraft II, Civilization, Street Fighter III, Werewolf, 군인장기/Diplomacy** 등 6개 전략게임 | 실시간/턴제, 완전/불완전 정보, 단일/멀티에이전트를 교차. **전략계획·실시간결정·환경적응·팀워크·정책안정성** 5축 평가 |
+| **DSGBench** | 2025/03 (ICASSP 2026) | **StarCraft II, Civilization, Street Fighter III, Werewolf, 군인장기/Diplomacy** 등 6개 전략게임 | 실시간/턴제, 완전/불완전 정보, 단일/멀티에이전트를 교차. **전략계획·실시간결정·환경적응·팀워크·정책안정성** 5개 항목 평가 |
 | **lmgame-Bench** | 2025/05 | 플랫포머·퍼즐·내러티브 탐정물 | **Gym 스타일 통합 API** + 경량 perception/memory scaffold. 13개 모델 비교 |
 | **Orak** | 2025/06 | **12개 상용 비디오게임, 전 장르** | 기존 벤치마크의 3대 결함을 명시적으로 지적 — ①장르 다양성 부족 ②에이전틱 모듈 연구 부재 ③**파인튜닝 데이터셋 부재**. 전문가 궤적 데이터 제공 |
 | GVGAI-LLM / PuzzleJAX | 2025/08 | 절차생성 무한 게임 | 과적합 방지 목적 |

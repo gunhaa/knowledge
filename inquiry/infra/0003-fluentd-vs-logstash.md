@@ -11,7 +11,7 @@ model: unknown
 
 ## 1. 어느 팀 소속이냐 (생태계)
 
-- **Logstash**: **엘라스틱(Elastic) 회사의 친자식**이에요. `ELK 스택`(Elasticsearch + Logstash + Kibana)의 한 축으로 태어났고, 지금도 Elasticsearch/Kibana와 찰떡궁합으로 맞물려 돌아가요.
+- **Logstash**: **엘라스틱(Elastic) 회사의 친자식**이에요. `ELK 스택`(Elasticsearch + Logstash + Kibana)의 한 구성 요소로 태어났고, 지금도 Elasticsearch/Kibana와 찰떡궁합으로 맞물려 돌아가요.
 - **Fluentd**: 특정 회사 종속이 아닌 **CNCF(중립 재단) 소속** 오픈소스예요. 그래서 Elasticsearch든, S3든, Kafka든, 어디로 보내든 다 똑같이 취급해요. "만능 접착제" 포지션이에요.
 
 ## 2. 몸무게 (자원 사용량 / 성능)
