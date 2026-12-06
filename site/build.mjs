@@ -2,6 +2,7 @@
 // - 원본 md는 고치지 않는다. knowledge 밖으로 가는 링크는 GitHub 원문 URL로 바꾼다.
 // - heading id는 rehype-slug(github-slugger)로 만들어 GitHub 앵커와 같게 한다.
 // - 끊긴 링크·앵커가 하나라도 있으면 빌드를 실패시킨다.
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,6 +107,23 @@ for (const topic of fs.readdirSync(KNOWLEDGE).sort()) {
     sets.push({ topic, dir: setDir, docs });
   }
 }
+
+// 문서별 마지막 수정일: git에서 그 파일을 마지막으로 바꾼 커밋 날짜.
+// frontmatter에는 적지 않는다 (손으로 관리하면 갱신을 빠뜨린다).
+// 얕은 클론이면 모든 파일이 마지막 커밋 날짜가 되므로 빌드를 실패시킨다 (Actions는 fetch-depth: 0)
+const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
+const lastModified = new Map(); // knowledge 기준 경로 → YYYY-MM-DD
+{
+  let date = '';
+  for (const line of git('log', '--format=%x00%cs', '--name-only', '--', 'knowledge').split('\n')) {
+    if (line.startsWith('\0')) date = line.slice(1);
+    else if (line.startsWith('knowledge/')) {
+      const rel = line.slice('knowledge/'.length);
+      if (!lastModified.has(rel)) lastModified.set(rel, date);
+    }
+  }
+}
+const isShallow = git('rev-parse', '--is-shallow-repository').trim() === 'true';
 
 // ---------- 2. 마크다운 → hast ----------
 
@@ -271,22 +289,28 @@ function tufteBody(hast) {
 
 // ---------- 5. 페이지 템플릿 ----------
 
-// 문서 제목 아래 정보 블록: frontmatter 중 작성일·작성 주체·모델만 보여 준다
+// 문서 제목 아래 정보 블록: frontmatter의 작성일·작성 주체·모델, git의 수정일, GitHub 원문 링크
 // claude-opus-5-5 → Claude Opus 5.5
 const modelLabel = (id) =>
   String(id).replace(/^claude-([a-z]+)-(\d+)(?:-(\d+))?$/, (_, family, major, minor) =>
     `Claude ${family[0].toUpperCase()}${family.slice(1)} ${major}${minor ? `.${minor}` : ''}`);
 const AUTHOR_LABELS = { agent: 'Claude Code', human: '사람' };
+const ymd = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v));
 const META_FIELDS = [
-  ['created', '작성일', (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v)],
+  ['created', '작성일', ymd],
   ['author', '작성', (v) => AUTHOR_LABELS[v] ?? v],
   ['model', '모델', (v) => (v === 'unknown' ? '알 수 없음' : modelLabel(v))],
 ];
-function docMeta(frontmatter) {
+function docMeta(frontmatter, { updated, source } = {}) {
   const rows = [];
   for (const [key, label, render] of META_FIELDS) {
     if (frontmatter[key] != null) rows.push([label, escapeHtml(String(render(frontmatter[key])))]);
   }
+  // 수정일은 작성일보다 뒤일 때만 작성일 바로 다음 줄에 둔다. 아직 커밋하지 않은 새 문서는 git 날짜가 없다
+  if (updated && (frontmatter.created == null || updated > ymd(frontmatter.created))) {
+    rows.splice(frontmatter.created != null ? 1 : 0, 0, ['수정일', escapeHtml(updated)]);
+  }
+  if (source) rows.push(['원문', `<a class="gh source" href="${escapeHtml(source)}">GitHub에서 보기</a>`]);
   // 조회수는 views.js가 숫자를 채우고 줄을 드러낸다
   if (VIEWS_API) rows.push(['조회', '<span data-views></span>', 'hidden']);
   if (!rows.length) return '';
@@ -296,7 +320,7 @@ function docMeta(frontmatter) {
   return `<dl class="doc-meta">${items}</dl>`;
 }
 
-function page({ title, depth, crumbs, heading, meta = '', marginNav = '', body, footer = '', hasMermaid = false, viewsKey = '' }) {
+function page({ title, depth, crumbs, heading, meta = '', marginNav = '', body, hasMermaid = false, viewsKey = '' }) {
   const up = '../'.repeat(depth);
   const mermaid = hasMermaid
     ? `<script type="module">
@@ -327,7 +351,6 @@ ${heading ?? `<h1>${escapeHtml(title)}</h1>`}
 ${meta}
 ${marginNav}
 ${body}
-${footer}
 </article>
 ${mermaid}
 ${VIEWS_API && viewsKey ? `<script src="${up}views.js?v=${VIEWS_VERSION}" data-api="${escapeHtml(VIEWS_API)}" data-key="${escapeHtml(viewsKey)}" defer></script>` : ''}
@@ -372,12 +395,11 @@ for (const set of sets) {
     const marginNav = `<p class="nav-holder"><span class="marginnote margin-nav"><strong>${escapeHtml(set.label)}</strong><br>${navItems}<br><br>${extras}<br><a href="../../index.html">← 전체 목록</a></span></p>`;
 
     const crumbs = `<a class="home" href="../../index.html"><img class="avatar-sm" src="${AVATAR(40)}" alt="" width="20" height="20">${SITE_TITLE}</a> / ${escapeHtml(topicLabel)} / ${escapeHtml(set.label)}`;
-    const meta = docMeta(frontmatter);
-    const footer = `<footer class="doc-footer"><p><a class="gh" href="${GITHUB_BLOB}knowledge/${encodeURI(doc.rel)}">GitHub 원문</a></p></footer>`;
+    const meta = docMeta(frontmatter, { updated: lastModified.get(doc.rel), source: `${GITHUB_BLOB}knowledge/${encodeURI(doc.rel)}` });
 
     const out = path.join(DIST, doc.rel.replace(/\.md$/, '.html'));
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, page({ title, depth: 2, crumbs, meta, viewsKey: doc.rel.replace(/\.md$/, ''), marginNav, body: html, footer, hasMermaid }));
+    fs.writeFileSync(out, page({ title, depth: 2, crumbs, meta, viewsKey: doc.rel.replace(/\.md$/, ''), marginNav, body: html, hasMermaid }));
     pageCount++;
   }
 }
@@ -437,9 +459,10 @@ fs.copyFileSync(path.join(SITE_DIR, 'style.css'), path.join(DIST, 'style.css'));
 fs.copyFileSync(path.join(SITE_DIR, 'views.js'), path.join(DIST, 'views.js'));
 fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
 
+if (isShallow) problems.push('얕은 클론이라 수정일을 알 수 없다 (actions/checkout에 fetch-depth: 0)');
 console.log(`세트 ${sets.length}개, 문서 ${pageCount}개 → ${toPosix(path.relative(REPO, DIST))}/`);
 if (problems.length) {
-  console.error(`\n빌드 문제 ${problems.length}개 (끊긴 링크·앵커, distilled.yaml·labs.yaml 경로):`);
+  console.error(`\n빌드 문제 ${problems.length}개 (끊긴 링크·앵커, distilled.yaml·labs.yaml 경로, 얕은 클론):`);
   for (const p of problems) console.error(`  - ${p}`);
   process.exit(1);
 }

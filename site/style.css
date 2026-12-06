@@ -240,17 +240,9 @@ a.gh::after {
     margin-left: 0.1em;
 }
 
-footer.doc-footer p {
-    font-size: var(--text-small);
-    color: #666;
-    width: 90%;
-    border-top: 1px solid #ccc;
-    padding-top: 1rem;
-    margin-top: 4rem;
-}
 
 @media (prefers-color-scheme: dark) {
-    p.crumbs, dl.doc-meta dt, footer.doc-footer p { color: #999; }
+    p.crumbs, dl.doc-meta dt { color: #999; }
     div.table-wrapper th, div.table-wrapper td { border-color: #555; }
 }
 
@@ -270,7 +262,6 @@ footer.doc-footer p {
     div.table-wrapper, pre.mermaid, pre > code, section > blockquote, dl.doc-meta { width: 100%; }
     section > p, section > footer, section > table { width: 100%; }
     section > dl, section > ol, section > ul { width: 90%; }
-    footer.doc-footer p { width: 100%; }
 }
 
 /* 첫 화면 머리: 프로필 사진 + 이름 (GitHub 프로필로 연결) */

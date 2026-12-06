@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # 문서별 수정일을 git 기록에서 읽으므로 전체 기록이 필요하다
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
