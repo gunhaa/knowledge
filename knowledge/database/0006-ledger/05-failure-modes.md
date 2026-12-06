@@ -70,7 +70,7 @@ model: claude-opus-5-5
 - **장애 지점**: 원장을 담은 DB의 primary.
 - **원인**: 비동기 복제에서 primary가 커밋을 응답한 뒤 replica에 전달하기 전에 죽는다.
 - **영향**: 고객에게 "완료"라고 응답한 거래가 새 primary에 없다. 외부(은행, PG)에는 처리됐는데 원장에는 없는 상태가 된다.
-- **대응**: 반동기 복제, Group Replication, Raft 기반 저장소처럼 **커밋 응답 전에 다른 노드에 기록**되는 구성을 쓴다 → [락 장애 유형 — 고가용성 구성](../../cs/0001-lock/05-failure-modes.md#8-락-서비스-중단과-고가용성-구성), [MySQL 락 — 장애 조치](../0004-mysql-lock/05-failure-modes.md#3-장애-조치failover). 그래도 남는 차이는 멱등키 재시도와 외부 대사(4절)가 잡는다.
+- **대응**: 반동기 복제, Group Replication, Raft 기반 저장소처럼 **커밋 응답 전에 다른 노드에 기록**되는 구성을 쓴다 → [MySQL 락 — 장애 조치](../0004-mysql-lock/05-failure-modes.md#3-장애-조치failover). 그래도 남는 차이는 멱등키 재시도와 외부 대사(4절)가 잡는다.
 
 ### 8. 탐지
 
