@@ -19,23 +19,28 @@ flowchart LR
     subgraph app["RAG 서버 — 애플리케이션 하나"]
         direction TB
         sync["동기화<br/>바뀐 파일만"] --> ingest["수집<br/>계약 검증 · 파싱 · 분할"]
-        ingest --> embed["임베딩 모델<br/>앱 안에서 실행"]
         ingest --> morph["형태소 분석기"]
-        search["하이브리드 검색"] --> embed
-        search --> morph
+        search["하이브리드 검색"] --> morph
         chat["챗봇<br/>도구 호출 루프"] -- "검색 도구" --> search
         eval["평가 전용 API"] --> search
     end
 
-    embed --> db[("PostgreSQL<br/>pgvector HNSW + tsvector GIN")]
-    morph --> db
+    subgraph side["임베딩 사이드카 — 별도 프로세스"]
+        embed["임베딩 모델"]
+    end
+
+    ingest -- "조각 → 벡터" --> embed
+    search -- "질의 → 벡터" --> embed
+    ingest --> db[("PostgreSQL<br/>pgvector HNSW + tsvector GIN")]
     search --> db
     user["사용자"] --> chat
     chat <--> llm["LLM API<br/>폴백 모델 목록"]
     evaluator["외부 평가기"] --> eval
 ```
 
-- 임베딩 모델(ONNX)과 형태소 분석기는 **서버 프로세스 안**에서 돈다. 문서가 외부 임베딩 API로 나가지 않는다.
+- 형태소 분석기는 **서버 프로세스 안**에서, 임베딩 모델은 같은 호스트의 **사이드카 프로세스**에서 돈다. 어느 쪽도 문서를 외부 API로 보내지 않는다.
+- 임베딩을 따로 떼어 둔 이유: 모델이 느리고 메모리가 커서 앱과 자원을 나누고, 사이드카가 죽어도 앱은 키워드 검색으로 계속 답하게 하려는 것이다.
+- 테스트 단계에서는 같은 모델을 앱 안(ONNX)에서 돌렸다. 아래 평가 수치는 그 구성에서 잰 것이고, 실행 위치는 검색 결과에 영향을 주지 않는다.
 - 저장소는 PostgreSQL 하나다. 조각 한 행에 벡터(HNSW 색인)와 형태소 분석 결과(tsvector, GIN 색인)를 함께 둔다.
 - 평가 API는 운영과 분리된 공간(namespace)에서만 동작하고, 운영 환경에서는 켜지지 않는다.
 
@@ -69,6 +74,7 @@ sequenceDiagram
     participant C as 챗봇
     participant L as LLM
     participant S as 하이브리드 검색
+    participant E as 임베딩 사이드카
     participant D as PostgreSQL
     U->>C: 질문 (+ 최근 대화)
     C->>L: 질문 + 검색 도구 정의
@@ -77,7 +83,9 @@ sequenceDiagram
     par 키워드
         S->>D: 형태소 분석 → FTS 후보(GIN) → BM25 점수
     and 벡터
-        S->>D: 질의 임베딩 → HNSW 코사인
+        S->>E: 질의 임베딩
+        E-->>S: 질의 벡터
+        S->>D: HNSW 코사인
     end
     S->>S: 각 상위 20개 → 점수 정규화 후 가중 합(CC)<br/>섹션 점수 = 조각 점수 최댓값
     S-->>C: 섹션 + 제목 경로
